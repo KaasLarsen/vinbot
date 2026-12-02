@@ -14,5 +14,22 @@
       "path": "/api/cron/black-friday-live",
       "schedule": "0 */3 * * *"
     }
+  ],
+  "routes": [
+    {
+      "src": "/(.*)",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": {
+            "re": "(?i)(bytespider|gptbot|oai-searchbot|chatgpt-user|ccbot|claudebot|claude-web|claude-user|anthropic-ai|amazonbot|meta-externalagent|facebookbot|petalbot|semrushbot|ahrefsbot|dotbot|mj12bot|dataforseobot|perplexitybot|youbot|diffbot|omgili|timpibot|imagesiftbot|cohere-ai|ai2bot|webzio-extended)"
+          }
+        }
+      ],
+      "mitigate": {
+        "action": "deny"
+      }
+    }
   ]
 }

@@ -5,12 +5,27 @@ import { NextResponse } from "next/server";
 import { siteUrl } from "@/lib/site";
 
 /**
+ * Aggressive scrapers der banker /_next/image — spejler vercel.json WAF deny.
+ * Googlebot / Bingbot røres ikke.
+ */
+const AGGRESSIVE_IMAGE_BOTS =
+  /bytespider|gptbot|oai-searchbot|chatgpt-user|ccbot|claudebot|claude-web|claude-user|anthropic-ai|amazonbot|meta-externalagent|facebookbot|petalbot|semrushbot|ahrefsbot|dotbot|mj12bot|dataforseobot|perplexitybot|youbot|diffbot|omgili|timpibot|imagesiftbot|cohere-ai|ai2bot|webzio-extended/i;
+
+/**
  * Apex → www (canonical host).
  * Forsiden på apex skal svare 200: Daisycons ejertjek følger ikke 307/308 og
  * melder "Connection to the remote server failed", når vinbot.dk redirecter.
  * Ingen request-headers på `/vine/*` — ellers bliver ISR dynamisk (CDN MISS).
  */
 export async function middleware(request: NextRequest) {
+  if (request.nextUrl.pathname.startsWith("/_next/image")) {
+    const ua = request.headers.get("user-agent") ?? "";
+    if (AGGRESSIVE_IMAGE_BOTS.test(ua)) {
+      return new NextResponse(null, { status: 403 });
+    }
+    return NextResponse.next();
+  }
+
   const host = request.headers.get("host")?.split(":")[0] ?? "";
   if (host === "vinbot.dk" && request.nextUrl.pathname !== "/") {
     const url = request.nextUrl.clone();
@@ -56,5 +71,8 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)"],
+  matcher: [
+    "/_next/image",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)",
+  ],
 };
