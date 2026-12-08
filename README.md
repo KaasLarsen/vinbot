@@ -66,7 +66,7 @@ Sæt de samme værdier i Vercel (Production + Preview) ved deploy.
 
 Push til `main` deployer automatisk til Vercel production via Git-integration (ingen GitHub Actions-token).
 
-Feed-cache: `GET /api/cron/revalidate-feeds` warmer hver 12. time **uden** mass-invalidation (undgår Fluid stampede). Natlig `GET /api/cron/force-revalidate-feeds` (03:30 UTC) invaliderer tagget og warmer sekventielt. Under Black Week warmer `/api/cron/black-friday-live` hver 3. time (stadig uden tag-nuke). Auth: `Authorization: Bearer <CRON_SECRET>`.
+Feed-cache: `GET /api/cron/revalidate-feeds` warmer hver 12. time **uden** mass-invalidation (undgår Fluid stampede). Friskhed kommer fra 6h Data Cache TTL — planlagt `revalidateTag` er fjernet (natlig tag-nuke skabte ~27× Function CPU Duration). Manuel warm: `GET /api/cron/force-revalidate-feeds`. Under Black Week warmer `/api/cron/black-friday-live` hver 3. time. Auth: `Authorization: Bearer <CRON_SECRET>`.
 
 Permanent hub: `/black-friday`.
 

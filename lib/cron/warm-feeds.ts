@@ -1,5 +1,3 @@
-import { revalidateTag } from "next/cache";
-
 import { recordDailyPriceSnapshot } from "@/lib/black-friday/price-snapshots";
 import { dispatchPriceAlerts } from "@/lib/price-alerts/dispatch";
 import {
@@ -41,7 +39,10 @@ export type WarmFeedsResult = {
 };
 
 export type WarmFeedsOptions = {
-  /** Kun natlig force-cron: invalider tag og rebuild. Daglige crons warmer uden stampede. */
+  /**
+   * Legacy flag — beholder JSON-shape til cron-svar.
+   * Invaliderer IKKE vinbot-feeds (tag-nuke-stampede brændte Fluid CPU).
+   */
   force?: boolean;
   includeFeatured?: boolean;
   includePriceSideEffects?: boolean;
@@ -53,8 +54,9 @@ function msSince(start: number): number {
 
 /**
  * Fælles warm efter feed-ændring / periodisk keep-warm.
- * Rækkefølge: (valgfri invalidate) → feeds → katalog → featured → price → populære searches.
- * `force: false` (default): ingen revalidateTag — undgår cold-cache stampede under trafik.
+ * Rækkefølge: feeds → katalog → featured → price → populære searches.
+ * Aldrig tag-nuke af vinbot-feeds — friskhed kommer fra 6h Data Cache TTL.
+ * Tag-nuke under trafik skabte 20–30× Function CPU Duration-spikes.
  */
 export async function warmAfterFeedChange(opts: WarmFeedsOptions = {}): Promise<WarmFeedsResult> {
   const force = Boolean(opts.force);
@@ -62,12 +64,8 @@ export async function warmAfterFeedChange(opts: WarmFeedsOptions = {}): Promise<
   const includePriceSideEffects = Boolean(opts.includePriceSideEffects);
   const totalStart = Date.now();
 
-  let invalidateMs = 0;
-  if (force) {
-    const t0 = Date.now();
-    revalidateTag("vinbot-feeds", "max");
-    invalidateMs = msSince(t0);
-  }
+  // Bevidst ingen mass-invalidation — se commit-historik for Fluid CPU-spikes.
+  const invalidateMs = 0;
 
   const feedsStart = Date.now();
   let feeds: WarmPopularSearchResult["feeds"] = [];
@@ -132,7 +130,7 @@ export async function warmAfterFeedChange(opts: WarmFeedsOptions = {}): Promise<
 
   return {
     forced: force,
-    revalidated: force,
+    revalidated: false,
     tag: "vinbot-feeds",
     catalogWines: catalog?.wines.length ?? 0,
     catalogGeneratedAt: catalog?.generatedAt ?? null,

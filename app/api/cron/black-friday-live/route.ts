@@ -10,7 +10,7 @@ export const maxDuration = 120;
 /**
  * Black Week cron (hver 3. time i vercel.json): warmer katalog + populære søgninger
  * i live-fase uden revalidateTag-stampede. Friskhed kommer fra 6h Data Cache TTL
- * + natlig force-cron. Uden for live / ved VINBOT_PAUSE_HEAVY → 204.
+ * + 12h warm-cron. Uden for live / ved VINBOT_PAUSE_HEAVY → 204.
  */
 export async function GET(req: NextRequest) {
   if (isHeavyWorkPaused()) {

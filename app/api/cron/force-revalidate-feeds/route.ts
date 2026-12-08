@@ -5,9 +5,10 @@ import { isHeavyWorkPaused } from "@/lib/cron/pause-heavy";
 import { warmAfterFeedChange } from "@/lib/cron/warm-feeds";
 
 /**
- * Natlig force-revalidate (se vercel.json `30 3 * * *`).
- * Samme logik som `/api/cron/revalidate-feeds?force=1` — egen path fordi
- * Vercel Cron ikke altid bevarer query-strings.
+ * Manuel keep-warm / pris-sideeffects (ikke længere planlagt i vercel.json).
+ * Tidligere natlig `revalidateTag("vinbot-feeds")` skabte Fluid Function CPU
+ * Duration-spikes (~27×). Friskhed = 6h Data Cache TTL + 12h warm-cron.
+ * Vercel Cron bevarer ikke altid query-strings — derfor egen path.
  */
 export const maxDuration = 120;
 
