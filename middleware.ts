@@ -2,38 +2,63 @@ import { createServerClient } from "@supabase/ssr";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+import {
+  isAggressiveImageBotUserAgent,
+  isCheapImageScraperUserAgent,
+  shouldBlockImgAtEdge,
+} from "@/lib/cron/img-referer";
 import { siteUrl } from "@/lib/site";
 
-/**
- * Aggressive scrapers der banker /_next/image — spejler vercel.json WAF deny.
- * Googlebot / Bingbot røres ikke.
- */
-const AGGRESSIVE_IMAGE_BOTS =
-  /bytespider|gptbot|oai-searchbot|chatgpt-user|ccbot|claudebot|claude-web|claude-user|anthropic-ai|amazonbot|meta-externalagent|facebookbot|petalbot|semrushbot|ahrefsbot|dotbot|mj12bot|dataforseobot|perplexitybot|youbot|diffbot|omgili|timpibot|imagesiftbot|cohere-ai|ai2bot|webzio-extended/i;
+function imgSiteHost(): string {
+  try {
+    return new URL(siteUrl).hostname;
+  } catch {
+    return "www.vinbot.dk";
+  }
+}
 
 /**
  * Apex → www (canonical host).
  * Forsiden på apex skal svare 200: Daisycons ejertjek følger ikke 307/308 og
  * melder "Connection to the remote server failed", når vinbot.dk redirecter.
  * Ingen request-headers på `/vine/*` — ellers bliver ISR dynamisk (CDN MISS).
+ *
+ * /api/img og /_next/image: edge-403 for scrapers/manglende referer, så hits
+ * ikke tæller som Function Invocations (Monitoring volumen-alarmer).
  */
 export async function middleware(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith("/_next/image")) {
-    const ua = request.headers.get("user-agent") ?? "";
-    if (AGGRESSIVE_IMAGE_BOTS.test(ua)) {
+  const path = request.nextUrl.pathname;
+
+  if (path.startsWith("/_next/image")) {
+    const ua = request.headers.get("user-agent");
+    if (isAggressiveImageBotUserAgent(ua) || isCheapImageScraperUserAgent(ua)) {
+      return new NextResponse(null, { status: 403 });
+    }
+    return NextResponse.next();
+  }
+
+  if (path === "/api/img" || path.startsWith("/api/img/")) {
+    if (
+      shouldBlockImgAtEdge({
+        referer: request.headers.get("referer"),
+        origin: request.headers.get("origin"),
+        userAgent: request.headers.get("user-agent"),
+        siteHost: imgSiteHost(),
+      })
+    ) {
       return new NextResponse(null, { status: 403 });
     }
     return NextResponse.next();
   }
 
   const host = request.headers.get("host")?.split(":")[0] ?? "";
-  if (host === "vinbot.dk" && request.nextUrl.pathname !== "/") {
+  if (host === "vinbot.dk" && path !== "/") {
     const url = request.nextUrl.clone();
     url.hostname = "www.vinbot.dk";
     return NextResponse.redirect(url, 301);
   }
 
-  const isPartnerPath = request.nextUrl.pathname.startsWith("/partnere");
+  const isPartnerPath = path.startsWith("/partnere");
 
   let response = NextResponse.next({ request });
 
@@ -62,7 +87,7 @@ export async function middleware(request: NextRequest) {
     await supabase.auth.getUser();
   }
 
-  if (request.nextUrl.pathname === "/" && request.nextUrl.searchParams.get("q")?.trim()) {
+  if (path === "/" && request.nextUrl.searchParams.get("q")?.trim()) {
     response.headers.set("X-Robots-Tag", "noindex, follow");
     response.headers.set("Link", `<${siteUrl}>; rel="canonical"`);
   }
@@ -73,6 +98,7 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/_next/image",
+    "/api/img",
     "/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)",
   ],
 };

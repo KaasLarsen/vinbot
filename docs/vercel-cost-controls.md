@@ -5,8 +5,13 @@ Team-wide steps: Spend Management hard pause, Usage audit, Preview Deployment Pr
 ## In this repo
 
 - `vercel.json` — WAF deny for known AI/SEO scrapers (keeps warm + BF crons; **no** nightly force-revalidate)
-- `middleware.ts` — same bots blocked on `/_next/image`
+- `middleware.ts` — same bots + tool/empty UA blocked on `/_next/image`; `/api/img` edge-403 uden tilladt referer/origin/cron-UA (ingen Node Function Invocation)
+- `app/robots.ts` — `Disallow: /api/` så crawlers ikke banker search/img
 - `lib/cron/warm-feeds.ts` — **never** `revalidateTag("vinbot-feeds")` (tag-nuke → Fluid CPU stampede)
+
+## Monitoring alerts
+
+**Function Invocations** / **CDN Requests** anomalies er rå **volumen** (ofte crawl), ikke den gamle Fluid **CPU Duration**-stampede. Edge-403 på `/api/img` skærer Function-hits; CDN kan stadig stige ved Googlebot på HTML — da: Vercel Observability (path/UA) + dashboard Bot Protection Challenge.
 
 ## Cron note
 
