@@ -1,6 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm ci",
+  "framework": null,
+  "installCommand": "true",
+  "buildCommand": "true",
+  "outputDirectory": "public",
+  "redirects": [
+    {
+      "source": "/",
+      "destination": "https://www.saltet.dk/",
+      "permanent": true
+    },
+    {
+      "source": "/(.*)",
+      "destination": "https://www.saltet.dk/",
+      "permanent": true
+    }
+  ],
   "routes": [
     {
       "src": "/(.*)",
@@ -16,6 +31,13 @@
       "mitigate": {
         "action": "deny"
       }
+    },
+    {
+      "src": "/(.*)",
+      "headers": {
+        "Location": "https://www.saltet.dk/"
+      },
+      "status": 308
     }
   ]
 }
